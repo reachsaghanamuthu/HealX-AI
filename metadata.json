@@ -1,0 +1,8 @@
+{
+  "name": "HealX AI",
+  "description": "A futuristic clinical reasoning and healthcare AI platform for clinical professionals.",
+  "requestFramePermissions": [
+    "microphone",
+    "camera"
+  ]
+}
