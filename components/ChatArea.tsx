@@ -1,29 +1,41 @@
 import { sendToHealX } from "../services/healxService";
 import React, { useState, useRef, useEffect } from 'react';
 import { Message, Role, Attachment } from '../types';
-import { SendIcon, MicIcon, UploadIcon, StopIcon, Logo } from './Icons';
-import { gemini } from '../services/geminiService';
+import { SendIcon, MicIcon, UploadIcon, Logo } from './Icons';
 
-const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
-  const [messages, setMessages] = useState<Message[]>([]);
+const ChatArea: React.FC<{ 
+  onStartVoice: () => void; 
+  initialMessages?: Message[];
+  onMessagesChange?: (messages: Message[]) => void;
+}> = ({ onStartVoice, initialMessages = [], onMessagesChange }) => {
+  const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const [voiceHint, setVoiceHint] = useState<string | null>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
   const recognitionRef = useRef<any>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
-  useEffect(scrollToBottom, [messages]);
+  useEffect(() => {
+    setMessages(initialMessages);
+  }, [initialMessages]);
 
-  // Speech Recognition Setup
+  useEffect(() => {
+    scrollToBottom();
+    if (onMessagesChange) {
+      onMessagesChange(messages);
+    }
+  }, [messages]);
+
+  // ... (Speech Recognition Setup remains the same)
   useEffect(() => {
     const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
     if (SpeechRecognition) {
@@ -38,7 +50,6 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
       };
       recognition.onend = () => {
         setIsListening(false);
-        // Clear hint after a small delay if it's "Listening..."
         setTimeout(() => {
           setVoiceHint(prev => prev === 'Listening...' ? null : prev);
         }, 1000);
@@ -52,7 +63,6 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
         setIsListening(false);
         if (event.error === 'no-speech') {
           setVoiceHint('No voice detected — please try speaking again.');
-          // Remove hint after 3 seconds
           setTimeout(() => setVoiceHint(null), 3000);
         } else {
           console.error('Speech recognition error', event.error);
@@ -70,18 +80,10 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
       } else {
         setVoiceHint('Listening...');
         recognitionRef.current.start();
-        onStartVoice(); // Trigger UI overlay (VoiceOverlay.tsx)
+        onStartVoice();
       }
     } else {
       alert("Speech recognition is not supported in this browser.");
-    }
-  };
-
-  const terminateResponse = () => {
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-      setIsLoading(false);
-      abortControllerRef.current = null;
     }
   };
 
@@ -101,22 +103,12 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
     setInput('');
     setAttachments([]);
     setIsLoading(true);
-
-    abortControllerRef.current = new AbortController();
-
-    const history = messages.map(msg => ({
-      role: msg.role === Role.USER ? 'user' : 'model',
-      parts: [{ text: msg.content }]
-    }));
+    setError(null);
 
     try {
-      const responseText = await gemini.generateClinicalResponse(
-        textToSubmit, 
-        history, 
-        abortControllerRef.current.signal
-      );
+      const responseText = await sendToHealX(textToSubmit);
 
-      if (responseText !== null) {
+      if (responseText) {
         const aiMessage: Message = {
           id: (Date.now() + 1).toString(),
           role: Role.AI,
@@ -124,12 +116,21 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
           timestamp: new Date(),
         };
         setMessages(prev => [...prev, aiMessage]);
+      } else {
+        throw new Error("Empty response");
       }
     } catch (err) {
       console.error(err);
+      setError("The medical AI backend is currently unavailable. Please try again.");
+      const errorMessage: Message = {
+        id: (Date.now() + 1).toString(),
+        role: Role.AI,
+        content: "The medical AI backend is currently unavailable. Please try again.",
+        timestamp: new Date(),
+      };
+      setMessages(prev => [...prev, errorMessage]);
     } finally {
       setIsLoading(false);
-      abortControllerRef.current = null;
     }
   };
 
@@ -157,7 +158,7 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
                   <Logo className="w-16 h-16" />
                 </div>
                 <h1 className="text-4xl md:text-5xl font-poppins font-bold text-slate-800 dark:text-white mb-6">
-                    What can I help you with <span className="text-medical-primary">today?</span>
+                    No previous conversations. <span className="text-medical-primary">Start a new chat with HealX AI.</span>
                 </h1>
                 <p className="text-slate-500 dark:text-slate-400 text-lg mb-12 max-w-xl mx-auto">
                     Clinical-grade AI reasoning for diagnosis, report synthesis, and regulatory compliance.
@@ -281,15 +282,6 @@ const ChatArea: React.FC<{ onStartVoice: () => void }> = ({ onStartVoice }) => {
             />
             
             <div className="p-1 flex gap-2">
-                {isLoading && (
-                  <button 
-                    onClick={terminateResponse}
-                    className="p-3.5 rounded-2xl bg-slate-100 dark:bg-slate-700 text-slate-500 hover:bg-red-50 hover:text-red-500 transition-all shadow-sm"
-                    title="Terminate Clinical Reasoning"
-                  >
-                    <StopIcon className="w-6 h-6" />
-                  </button>
-                )}
                 <button 
                   onClick={handleSend}
                   disabled={isLoading || (!input.trim() && attachments.length === 0)}

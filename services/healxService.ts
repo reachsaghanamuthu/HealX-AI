@@ -1,6 +1,6 @@
 
 export async function sendToHealX(message: string) {
-  const WEBHOOK_URL = "https://aylin-groutier-bentley.ngrok-free.dev/webhook-test/healx-ai";
+  const WEBHOOK_URL = "https://saghana1812.app.n8n.cloud/webhook/healx-ai";
   
   try {
     const response = await fetch(WEBHOOK_URL, {
@@ -20,9 +20,9 @@ export async function sendToHealX(message: string) {
     const data = await response.json();
 
     // Map the n8n 'output' field
-    return data.output || data.response || (typeof data === 'object' ? JSON.stringify(data) : data);
+    return data.output || "No response received from HealX AI.";
   } catch (error) {
-    console.error("HealX Backend Error:", error);
-    return "Error connecting to HealX backend. Please verify that n8n and ngrok are properly configured.";
+    console.error("Connection error:", error);
+    return "Connection error: Unable to reach the HealX AI backend.";
   }
 }

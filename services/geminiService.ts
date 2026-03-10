@@ -10,7 +10,7 @@ Disclaimer: You are an AI-assisted clinical reasoning tool. All insights must be
 
 export class GeminiService {
   // Using the ngrok HTTPS URL to prevent Mixed Content errors and allow remote access
-  private readonly webhookUrl = "https://aylin-groutier-bentley.ngrok-free.dev/webhook/healx-ai";
+  private readonly webhookUrl = "https://saghana1812.app.n8n.cloud/webhook-test/healx-ai";
 
   async generateClinicalResponse(
     prompt: string,

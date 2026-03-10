@@ -21,4 +21,12 @@ export interface Message {
   attachments?: Attachment[];
 }
 
+export interface ChatHistory {
+  id: string;
+  title: string;
+  messages: Message[];
+  timestamp: Date;
+}
+
 export type Theme = 'light' | 'dark';
+export type PageView = 'chat' | 'insights' | 'status' | 'settings';
